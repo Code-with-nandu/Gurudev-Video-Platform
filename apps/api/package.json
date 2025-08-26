@@ -29,7 +29,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "seed": "prisma db seed",
 
-    "deploy:build": "npm install --no-audit --no-fund && prisma migrate deploy && prisma generate && npm run build"
+    "deploy:build": "npm install --no-audit --no-fund && prisma generate && npm run build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
