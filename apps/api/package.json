@@ -10,7 +10,7 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node -r tsconfig-paths/register dist/src/main.js",
+    "start:prod": "prisma migrate deploy && node -r tsconfig-paths/register dist/src/main.js",
 
     "prestart:prod": "echo \"Prisma migrate handled during build\"",
     "postbuild": "ls -R dist || true",
@@ -29,7 +29,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "seed": "prisma db seed",
 
-    "build:render": "npm install --no-audit --no-fund && npx prisma generate && npx prisma migrate deploy && npm run build"
+    "build:render": "npm install --no-audit --no-fund && npx prisma generate && npm run build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
