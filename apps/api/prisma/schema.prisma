@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL") // pooled (6543) for the app
-  directUrl = env("DIRECT_URL")   // direct (5432) for migrate/studio
+  url       = env("DATABASE_URL")           // pooled (6543) for the app
+  directUrl = env("DIRECT_URL")    // direct (5432) for migrate/studio
 }
 
 enum Role {
