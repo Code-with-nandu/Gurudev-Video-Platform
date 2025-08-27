@@ -10,7 +10,7 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "prisma migrate deploy && node -r tsconfig-paths/register dist/src/main.js",
+    "start:prod": "prisma migrate deploy --schema=src/prisma/schema.prisma && node -r tsconfig-paths/register dist/src/main.js",
 
     "prestart:prod": "echo \"Prisma migrate handled during build\"",
     "postbuild": "ls -R dist || true",
