@@ -1,3 +1,4 @@
+import 'dotenv/config';
 // prisma.config.ts
 import { defineConfig } from '@prisma/config';
 

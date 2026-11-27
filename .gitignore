@@ -1,0 +1,11 @@
+node_modules
+# Environment secrets
+.env
+.env.*
+!.env.example
+# Build output
+.next/
+dist/
+coverage/
+# Dependencies
+node_modules/
