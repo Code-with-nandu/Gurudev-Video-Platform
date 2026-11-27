@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Loader2 } from 'lucide-react';
+import { apiFetch } from '@/lib/api-url';
 
 interface CreateCourseDialogProps {
   open: boolean;
@@ -38,11 +39,8 @@ export function CreateCourseDialog({ open, onOpenChange, onSuccess }: CreateCour
 
   const createCourseMutation = useMutation({
     mutationFn: async (data: CreateCourseData) => {
-      const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
-      const res = await fetch(`${BACKEND_URL}/courses`, {
+      const res = await apiFetch('/courses', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
 

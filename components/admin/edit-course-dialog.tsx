@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
+import { apiFetch } from '@/lib/api-url';
 
 export interface EditCourseData {
   id: string;
@@ -32,8 +33,6 @@ export function EditCourseDialog({ open, onOpenChange, course, onSuccess }: Prop
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
 
-  const API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
-
   const [title, setTitle] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [thumbnail, setThumbnail] = React.useState('');
@@ -49,8 +48,6 @@ export function EditCourseDialog({ open, onOpenChange, course, onSuccess }: Prop
     }
   }, [course, open]);
 
-  const authHeaders = user?.token ? { Authorization: `Bearer ${user.token}` } : undefined;
-
   const handleAuthError = async (res: Response) => {
     if (res.status === 401 || res.status === 403) {
       await logout();
@@ -62,9 +59,8 @@ export function EditCourseDialog({ open, onOpenChange, course, onSuccess }: Prop
     mutationFn: async () => {
       if (!course) throw new Error('No course selected');
       const body = { title, description, thumbnail, isActive };
-      const res = await fetch(`${API}/courses/${course.id}`, {
+      const res = await apiFetch(`/courses/${course.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', ...(authHeaders || {}) },
         body: JSON.stringify(body),
       });
       await handleAuthError(res);
@@ -84,7 +80,7 @@ export function EditCourseDialog({ open, onOpenChange, course, onSuccess }: Prop
   });
 
   const canSubmit =
-    !!user?.token && !!title.trim() && !!thumbnail.trim() && !updateMutation.isPending;
+    !!user && !!title.trim() && !!thumbnail.trim() && !updateMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={(v) => !updateMutation.isPending && onOpenChange(v)}>

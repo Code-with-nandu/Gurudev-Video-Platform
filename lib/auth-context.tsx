@@ -2,98 +2,123 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiFetch } from './api-url';
 
 export type Role = 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
+export type AccountStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'INACTIVE' | 'SUSPENDED';
 
 export interface User {
   id: string;
   email: string;
-  name?: string;
+  name?: string | null;
   firstName?: string;
+  lastName?: string;
   role: Role;
+  status?: AccountStatus;
 }
 
 type Ctx = {
-  user: (User & { token: string }) | null;
+  user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<User & { token: string }>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
   hasRole: (...roles: Role[]) => boolean;
 };
 
 const AuthContext = createContext<Ctx | undefined>(undefined);
 
-type ProviderProps = {
-  children: React.ReactNode;
-  fetchUserOptions: {
-    endpoint: string;        // `${process.env.NEXT_PUBLIC_API_URL}/auth/me`
-    tokenStorageKey: string; // 'token'
-  };
-};
+async function getErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+    if (Array.isArray(body.message)) return body.message.join(', ');
+    if (typeof body.message === 'string') return body.message;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
 
-export function AuthProvider({ children, fetchUserOptions }: ProviderProps) {
-  const { endpoint, tokenStorageKey } = fetchUserOptions;
-  const [user, setUser] = useState<(User & { token: string }) | null>(null);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  // Bootstrap from localStorage and verify with /auth/me
   useEffect(() => {
     let active = true;
-    const init = async () => {
-      const token = localStorage.getItem(tokenStorageKey);
-      if (!token) { setLoading(false); return; }
+    localStorage.removeItem('token');
+
+    const initialize = async () => {
       try {
-        const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-        if (!res.ok) throw new Error('invalid');
-        const me: User = await res.json();
-        if (active) setUser({ ...me, token });
+        const response = await apiFetch('/auth/me', { cache: 'no-store' });
+        if (response.status === 401 || response.status === 403) {
+          if (active) setUser(null);
+          return;
+        }
+        if (!response.ok) throw new Error(await getErrorMessage(response, 'Could not verify your session.'));
+        const currentUser = (await response.json()) as User;
+        if (active) setUser(currentUser);
       } catch {
-        localStorage.removeItem(tokenStorageKey);
         if (active) setUser(null);
       } finally {
         if (active) setLoading(false);
       }
     };
-    init();
-    return () => { active = false; };
-  }, [endpoint, tokenStorageKey]);
 
-  const login = async (email: string, password: string) => {
-    const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-    const res = await fetch(`${API}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
-    });
-    if (!res.ok) {
-      let msg = 'Login failed';
-      try { msg = (await res.json()).message || msg; } catch {}
-      throw new Error(msg);
-    }
-    // Expect either { access_token, user } or { token, ...user }
-    const data = await res.json();
-    const token: string = data.access_token ?? data.token;
-    const me: User = data.user ?? {
-      id: data.id, email: data.email, name: data.name, firstName: data.firstName, role: data.role,
+    void initialize();
+    return () => {
+      active = false;
     };
-    localStorage.setItem(tokenStorageKey, token);
-    const authUser = { ...me, token };
-    setUser(authUser);
-    return authUser;
+  }, []);
+
+  const login = async (email: string, password: string): Promise<User> => {
+    let response: Response;
+    try {
+      response = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new Error('Unable to reach the authentication service. Check that the API is running and configured.');
+      }
+      throw error;
+    }
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response, 'Login failed.'));
+    }
+
+    const data = (await response.json()) as { user?: User };
+    if (!data.user?.id || !data.user.role) {
+      throw new Error('The authentication service returned an invalid response.');
+    }
+
+    setUser(data.user);
+    return data.user;
   };
 
   const logout = async () => {
-    const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-    try { await fetch(`${API}/auth/logout`, { method: 'POST' }); } catch {}
-    localStorage.removeItem(tokenStorageKey);
-    setUser(null);
-    router.replace('/login');
+    try {
+      const response = await apiFetch('/auth/logout', { method: 'POST' });
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response, 'Could not clear the server session.'));
+      }
+    } finally {
+      setUser(null);
+      router.replace('/login');
+    }
   };
 
-  const value = useMemo<Ctx>(() => ({
-    user, loading, login, logout, hasRole: (...roles) => !!user && roles.includes(user.role),
-  }), [user, loading]);
+  const value = useMemo<Ctx>(
+    () => ({
+      user,
+      loading,
+      login,
+      logout,
+      hasRole: (...roles) => !!user && roles.includes(user.role),
+    }),
+    [user, loading],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -103,4 +128,3 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
   return ctx;
 }
-

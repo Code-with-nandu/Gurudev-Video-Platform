@@ -22,8 +22,7 @@ export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const handleLogout = () => {
-    logout();
-    router.push("/login");
+    void logout().catch(() => undefined);
   };
 
   // FIX: Make this safe for undefined names and fall back to email or "?".
@@ -64,7 +63,7 @@ export function Navbar() {
             href="/"
             className="text-2xl font-extrabold tracking-wider hover:scale-105 transition-transform"
           >
-            PaceLab.in
+            Gurudev Video Platform
           </Link>
 
           {/* Desktop Navigation */}

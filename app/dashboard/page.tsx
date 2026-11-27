@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/lib/auth-context";
+import { apiFetch } from "@/lib/api-url";
 import { Navbar } from "@/components/navbar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -125,16 +126,10 @@ function CourseCard({ course, index }: { course: Course; index: number }) {
 export default function DashboardPage() {
   const { user, logout } = useAuth();
 
-  const API =
-    process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:4000";
-
   const fetchStudentCourses = async (): Promise<Course[]> => {
-    if (!user?.id || !user?.token) return [];
-    const res = await fetch(`${API}/users/${user.id}/courses`, {
+    if (!user?.id) return [];
+    const res = await apiFetch(`/users/${user.id}/courses`, {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-      },
       cache: "no-store",
     });
 
@@ -159,7 +154,7 @@ export default function DashboardPage() {
   } = useQuery<Course[]>({
     queryKey: ["student-courses", user?.id],
     queryFn: fetchStudentCourses,
-    enabled: !!user?.id && !!user?.token,
+    enabled: !!user?.id,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });

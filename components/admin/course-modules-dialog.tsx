@@ -1,7 +1,7 @@
 // components/CourseModulesDialog.tsx
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { YouTubeVideoUploader } from './YouTube-Video-Uploader';
-import { useAuth } from '@/lib/auth-context';
+import { apiFetch } from '@/lib/api-url';
 
 // ---- Local types (keep loose to tolerate multiple uploader shapes)
 interface Course { id: string; title: string; }
@@ -79,18 +79,7 @@ function parseYouTubeIdFromAnything(input: unknown): string | null {
 }
 
 export function CourseModulesDialog({ open, onOpenChange, course, onSuccess }: Props) {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
-
-  const API = useMemo(
-    () => process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000',
-    []
-  );
-
-  const authHeaders = useMemo(
-    () => (user?.token ? { Authorization: `Bearer ${user.token}` } : {}),
-    [user?.token]
-  );
 
   const [newModuleTitle, setNewModuleTitle] = useState('');
   const [expandModuleId, setExpandModuleId] = useState<string>('');
@@ -105,7 +94,7 @@ export function CourseModulesDialog({ open, onOpenChange, course, onSuccess }: P
     enabled: open && !!course?.id,
     queryKey: ['course-modules', course.id],
     queryFn: async () => {
-      const res = await fetch(`${API}/courses/${course.id}/modules`, { headers: authHeaders });
+      const res = await apiFetch(`/courses/${course.id}/modules`);
       if (!res.ok) throw new Error('Failed to fetch modules');
       return res.json();
     },
@@ -117,9 +106,8 @@ export function CourseModulesDialog({ open, onOpenChange, course, onSuccess }: P
       const nextOrder =
         (modules?.map((m) => m.order).reduce((a, b) => Math.max(a, b), 0) ?? 0) + 1;
 
-      const res = await fetch(`${API}/courses/modules`, {
+      const res = await apiFetch('/courses/modules', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           title,
           order: nextOrder,
@@ -177,9 +165,8 @@ export function CourseModulesDialog({ open, onOpenChange, course, onSuccess }: P
         order: nextOrder,
       };
 
-      const res = await fetch(`${API}/courses/lessons`, {
+      const res = await apiFetch('/courses/lessons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {

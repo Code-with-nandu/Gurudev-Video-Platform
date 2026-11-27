@@ -46,6 +46,7 @@ import { motion, animate } from "framer-motion";
 
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
+import { apiFetch } from "@/lib/api-url";
 
 interface Course {
   id: string;
@@ -69,15 +70,6 @@ export default function AdminCoursesPage() {
 
   const queryClient = useQueryClient();
 
-  const API = (
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
-  ).replace(/\/$/, "");
-
-  // Attach auth header
-  const authHeaders = user?.token
-    ? { Authorization: `Bearer ${user.token}` }
-    : undefined;
-
   // Central 401/403 handler
   const handleAuthError = async (res: Response) => {
     if (res.status === 401 || res.status === 403) {
@@ -94,7 +86,7 @@ export default function AdminCoursesPage() {
     error,
   } = useQuery<Course[]>({
     queryKey: ["admin-courses"],
-    enabled: !!user?.token,
+    enabled: !!user,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
@@ -103,9 +95,8 @@ export default function AdminCoursesPage() {
     refetchOnReconnect: true, // refresh when network comes back
     refetchOnMount: "always", // ensure fresh after nav/mount
     queryFn: async () => {
-      const res = await fetch(`${API}/courses`, {
+      const res = await apiFetch("/courses", {
         method: "GET",
-        headers: { ...(authHeaders || {}) },
         cache: "no-store",
       });
       await handleAuthError(res);
@@ -120,9 +111,8 @@ export default function AdminCoursesPage() {
   // Delete course (protected)
   const deleteCourse = useMutation({
     mutationFn: async (courseId: string) => {
-      const res = await fetch(`${API}/courses/${courseId}`, {
+      const res = await apiFetch(`/courses/${courseId}`, {
         method: "DELETE",
-        headers: { ...(authHeaders || {}) },
       });
       await handleAuthError(res);
       if (!res.ok) {
@@ -147,9 +137,8 @@ export default function AdminCoursesPage() {
       courseId: string;
       isActive: boolean;
     }) => {
-      const res = await fetch(`${API}/courses/${courseId}/status`, {
+      const res = await apiFetch(`/courses/${courseId}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...(authHeaders || {}) },
         body: JSON.stringify({ isActive }),
       });
       await handleAuthError(res);
@@ -170,7 +159,7 @@ export default function AdminCoursesPage() {
   });
 
   const actionsDisabled =
-    !user?.token || deleteCourse.isPending || toggleCourseStatus.isPending;
+    !user || deleteCourse.isPending || toggleCourseStatus.isPending;
 
   const filteredCourses = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
@@ -200,7 +189,7 @@ export default function AdminCoursesPage() {
   };
 
   // Guard: don’t render admin table until token exists
-  if (!user?.token) {
+  if (!user) {
     return (
       <div className="min-h-screen grid place-items-center text-muted-foreground">
         Preparing admin view…
@@ -229,7 +218,7 @@ export default function AdminCoursesPage() {
             </div>
             <Button
               onClick={() => setShowCreateDialog(true)}
-              disabled={!user?.token}
+              disabled={!user}
               className="rounded-xl bg-gradient-to-r from-[#0C1838] to-[#1E3A8A] text-white shadow-lg hover:scale-105 transition-transform flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />

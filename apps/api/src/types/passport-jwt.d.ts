@@ -18,6 +18,7 @@ declare module 'passport-jwt' {
   }
 
   export const ExtractJwt: {
+    fromExtractors(extractors: JwtFromRequestFunction[]): JwtFromRequestFunction;
     fromAuthHeaderAsBearerToken(): JwtFromRequestFunction;
   };
 }

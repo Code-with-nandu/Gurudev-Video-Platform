@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Progress } from '@/components/ui/progress';
 import { Upload, Youtube } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { apiFetch, apiUrl } from '@/lib/api-url';
 
 type UploadResult =
   | { filename: string; path: string; size: number } // legacy local-upload shape
@@ -16,8 +17,6 @@ type UploadResult =
 interface Props {
   onUploadSuccess?: (video: UploadResult) => void;
 }
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export function YouTubeVideoUploader({ onUploadSuccess }: Props) {
   const [file, setFile] = useState<File | null>(null);
@@ -35,7 +34,8 @@ export function YouTubeVideoUploader({ onUploadSuccess }: Props) {
   const uploadWithProgress = (formData: FormData): Promise<UploadResult> =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${API_BASE}/youtube/upload/stream`);
+      xhr.open('POST', apiUrl('/youtube/upload/stream'));
+      xhr.withCredentials = true;
       xhr.upload.onprogress = (evt) => {
         if (!evt.lengthComputable) return;
         const pct = Math.round((evt.loaded / evt.total) * 100);
@@ -77,7 +77,7 @@ export function YouTubeVideoUploader({ onUploadSuccess }: Props) {
         result = await uploadWithProgress(formData);
       } catch {
         // Fallback: disk → YouTube route if stream endpoint not available
-        const res = await fetch(`${API_BASE}/youtube/upload`, { method: 'POST', body: formData });
+        const res = await apiFetch('/youtube/upload', { method: 'POST', body: formData });
         if (!res.ok) throw new Error(await res.text());
         result = await res.json();
         setProgress(100);

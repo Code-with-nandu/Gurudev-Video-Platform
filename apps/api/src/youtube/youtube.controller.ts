@@ -9,10 +9,15 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { YoutubeService } from './youtube.service';
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import Busboy from 'busboy';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 
 // ✅ helper to stringify unknown errors
 function getErrorMessage(e: unknown): string {
@@ -50,7 +55,9 @@ export class YoutubeController {
   }
 
   // ✅ (Stream upload via Busboy only, no disk, no Multer)
-  @Post('upload')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.INSTRUCTOR)
+  @Post(['upload', 'upload/stream'])
   async uploadStream(@Req() req: Request, @Res() res: Response) {
     const bb = Busboy({ headers: req.headers });
     let title = 'Lesson Upload';
@@ -124,6 +131,8 @@ export class YoutubeController {
   }
 
   // 🟢 Check processing/embeddable status
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.INSTRUCTOR)
   @Get('videos/:id/status')
   async status(@Param('id') id: string) {
     if (!id?.trim()) throw new BadRequestException('Missing video id');
@@ -131,6 +140,8 @@ export class YoutubeController {
   }
 
   // 🗑️ Delete a YouTube video
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.INSTRUCTOR)
   @Delete('videos/:id')
   async remove(@Param('id') id: string) {
     if (!id?.trim()) throw new BadRequestException('Missing video id');

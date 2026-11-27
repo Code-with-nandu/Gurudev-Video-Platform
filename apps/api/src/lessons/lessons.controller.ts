@@ -7,17 +7,21 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { LessonsService } from './lessons.service';
 import { UpdateProgressDto } from './dto/update-progress.dto';
 import { CreateLessonDto } from '../courses/dto/create-lesson.dto';
-import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 
 interface AuthRequest extends Request {
   user: { id: string; email?: string; role?: string };
 }
 
 @Controller('lessons')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class LessonsController {
   constructor(private readonly lessonsService: LessonsService) {}
 
@@ -34,7 +38,6 @@ export class LessonsController {
   }
 
   // Update lesson progress (authenticated)
-  @UseGuards(AuthGuard('jwt'))
   @Post('progress')
   async updateProgress(
     @Req() req: AuthRequest,
@@ -44,7 +47,7 @@ export class LessonsController {
   }
 
   // Create a lesson (protect if only instructors/admins should do this)
-  @UseGuards(AuthGuard('jwt')) // <- remove if you want it public
+  @Roles(Role.ADMIN, Role.INSTRUCTOR)
   @Post('create')
   async createLesson(@Body() dto: CreateLessonDto) {
     return this.lessonsService.createLesson(dto);

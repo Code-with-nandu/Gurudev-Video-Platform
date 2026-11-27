@@ -7,8 +7,8 @@ import Providers from './providers';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata = {
-  title: process.env.BRAND_NAME || 'PaceLab LMS',
-  description: 'Modern Learning Management System',
+  title: process.env.BRAND_NAME || 'Gurudev Video Platform',
+  description: 'Learning platform for Gurudev students',
 };
 
 export default function RootLayout({

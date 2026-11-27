@@ -1,10 +1,22 @@
 // src/admin/admin.service.ts
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { UsersService } from '../users/users.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private usersService: UsersService,
+  ) {}
+
+  getPendingRegistrations() {
+    return this.usersService.findPendingRegistrations();
+  }
+
+  reviewRegistration(id: string, status: 'ACTIVE' | 'REJECTED') {
+    return this.usersService.reviewPendingRegistration(id, status);
+  }
 
   async getStats() {
     const totalUsers = await this.prisma.user.count();

@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { apiFetch } from '@/lib/api-url';
 
 interface CreateUserDialogProps {
   open: boolean;
@@ -40,13 +41,11 @@ export function CreateUserDialog({ open, onOpenChange, onSuccess }: CreateUserDi
     assignedCourses: [],
   });
 
-  const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
   // Fetch all courses
   const { data: courses = [], isLoading: loadingCourses } = useQuery({
     queryKey: ['courses'],
     queryFn: async () => {
-      const res = await fetch(`${API}/courses`);
+      const res = await apiFetch('/courses');
       if (!res.ok) throw new Error('Failed to fetch courses');
       return res.json();
     },
@@ -64,9 +63,8 @@ export function CreateUserDialog({ open, onOpenChange, onSuccess }: CreateUserDi
         assignedCourseIds: data.assignedCourses, // ✅ matches backend DTO
       };
 
-      const res = await fetch(`${API}/users`, {
+      const res = await apiFetch('/users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 

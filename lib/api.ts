@@ -1,18 +1,11 @@
-// lib/api.ts
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+import { apiUrl } from './api-url';
 
 class ApiClient {
-  private baseUrl: string;
-
-  constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
-  }
-
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
+    const url = apiUrl(endpoint);
 
     const config: RequestInit = {
       ...options,
@@ -42,13 +35,20 @@ class ApiClient {
 
   // ---------- AUTH ----------
   login(email: string, password: string) {
-    return this.request<{ accessToken: string; refreshToken: string }>(
+    return this.request<{ user: { id: string; email: string; role: string } }>(
       "/auth/login",
       {
         method: "POST",
         body: JSON.stringify({ email, password }),
       }
     );
+  }
+
+  register(name: string, email: string, password: string) {
+    return this.request<{ id: string; email: string; status: string }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    });
   }
 
   logout() {
@@ -162,4 +162,4 @@ class ApiClient {
   }
 }
 
-export const apiClient = new ApiClient(API_BASE_URL);
+export const apiClient = new ApiClient();

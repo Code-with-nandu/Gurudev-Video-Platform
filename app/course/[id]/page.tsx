@@ -17,6 +17,7 @@ import { ChevronRight, Clock, PlayCircle, CheckCircle, BookOpen, MessageSquare }
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/auth-context'
+import { apiFetch } from '@/lib/api-url'
 
 interface Lesson {
   id: string
@@ -45,12 +46,6 @@ interface Course {
   modules: Module[]
 }
 
-function getApiBase() {
-  const raw = process.env.NEXT_PUBLIC_API_URL
-  if (!raw) throw new Error('Missing NEXT_PUBLIC_API_URL (set it in .env.local)')
-  return raw.replace(/\/+$/, '')
-}
-
 function pickYouTubeId(lesson?: Partial<Lesson> | null): string | null {
   const raw = (lesson?.content ?? lesson?.youtubeId ?? lesson?.videoId ?? lesson?.videoUrl) as string | undefined
   if (!raw) return null
@@ -76,26 +71,18 @@ export default function CoursePage({ params }: { params: { id: string } }) {
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null)
   const [showChat, setShowChat] = useState(false)
   const queryClient = useQueryClient()
-  const { user } = useAuth()
-
   const { data: course, isLoading, error } = useQuery<Course>({
     queryKey: ['course', params.id],
     queryFn: async () => {
-      const API = getApiBase()
       if (!params?.id || typeof params.id !== 'string') throw new Error('No course ID in route params')
-      const url = `${API}/courses/${encodeURIComponent(params.id)}`
-      const res = await fetch(url, {
+      const path = `/courses/${encodeURIComponent(params.id)}`
+      const res = await apiFetch(path, {
         method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          ...(user?.token ? { Authorization: `Bearer ${user.token}` } : {}),
-        },
-        credentials: 'include',
         cache: 'no-store',
       })
       const text = await res.text().catch(() => '')
       if (!res.ok) {
-        let msg = `Request ${url} failed (HTTP ${res.status})`
+        let msg = `Course request failed (HTTP ${res.status})`
         if (text) {
           try {
             const j = JSON.parse(text)
@@ -109,7 +96,7 @@ export default function CoursePage({ params }: { params: { id: string } }) {
       try {
         return JSON.parse(text) as Course
       } catch {
-        throw new Error(`Invalid JSON from ${url}: ${text?.slice(0, 200)}`)
+        throw new Error(`Invalid JSON from the course API: ${text?.slice(0, 200)}`)
       }
     },
     staleTime: 0,
@@ -118,15 +105,8 @@ export default function CoursePage({ params }: { params: { id: string } }) {
 
   const markCompletedMutation = useMutation({
     mutationFn: async (lessonId: string) => {
-      const API = getApiBase()
-      const url = `${API}/lessons/progress`
-      const res = await fetch(url, {
+      const res = await apiFetch('/lessons/progress', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(user?.token ? { Authorization: `Bearer ${user.token}` } : {}),
-        },
-        credentials: 'include',
         body: JSON.stringify({ lessonId, completed: true }),
       })
       const text = await res.text().catch(() => '')

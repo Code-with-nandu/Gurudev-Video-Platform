@@ -1,14 +1,56 @@
 // src/users/users.service.ts
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserStatus } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+
+type RegistrationData = {
+  name: string;
+  email: string;
+  password: string;
+};
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async register({ name, email, password }: RegistrationData) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    try {
+      return await this.prisma.user.create({
+        data: {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password: hashedPassword,
+          role: 'STUDENT',
+          status: 'PENDING',
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          status: true,
+          role: true,
+          createdAt: true,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('An account with this email already exists.');
+      }
+      throw error;
+    }
+  }
 
   /** ✅ Create User */
   async create(createUserDto: CreateUserDto) {
@@ -86,6 +128,52 @@ export class UsersService {
         assignedCourses: { select: { id: true, title: true } },
       },
     });
+  }
+
+  async findAuthUserById(id: string) {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+      },
+    });
+  }
+
+  async findPendingRegistrations() {
+    return this.prisma.user.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async reviewPendingRegistration(id: string, status: 'ACTIVE' | 'REJECTED') {
+    const updated = await this.prisma.user.updateMany({
+      where: { id, status: 'PENDING' },
+      data: { status },
+    });
+
+    if (!updated.count) {
+      const existing = await this.prisma.user.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundException('User not found.');
+      throw new ConflictException('This registration has already been reviewed.');
+    }
+
+    return this.findOne(id);
   }
 
   /** ✅ Update User (details & assigned courses) */

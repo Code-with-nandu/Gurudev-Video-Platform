@@ -35,9 +35,10 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { CreateUserDialog } from '@/components/admin/create-user-dialog';
 import { useAuth } from '@/lib/auth-context';
+import { apiFetch } from '@/lib/api-url';
 
 type RoleT = 'ADMIN' | 'INSTRUCTOR' | 'STUDENT';
-type StatusT = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+type StatusT = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'INACTIVE' | 'SUSPENDED';
 
 interface UserRow {
   id: string;
@@ -51,14 +52,11 @@ interface UserRow {
 }
 
 export default function AdminUsersPage() {
-  const API = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
   const { user, logout } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const queryClient = useQueryClient();
-
-  const authHeaders = user?.token ? { Authorization: `Bearer ${user.token}` } : undefined;
 
   const handleAuthError = async (res: Response) => {
     if (res.status === 401 || res.status === 403) {
@@ -75,14 +73,13 @@ export default function AdminUsersPage() {
     error,
   } = useQuery<UserRow[]>({
     queryKey: ['admin-users'],
-    enabled: !!user?.token,
+    enabled: !!user,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`${API}/users`, {
+      const res = await apiFetch('/users', {
         method: 'GET',
-        headers: { ...(authHeaders || {}) },
         cache: 'no-store',
       });
       await handleAuthError(res);
@@ -132,9 +129,8 @@ export default function AdminUsersPage() {
   // Mutations
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const res = await fetch(`${API}/users/${userId}`, {
+      const res = await apiFetch(`/users/${userId}`, {
         method: 'DELETE',
-        headers: { ...(authHeaders || {}) },
       });
       await handleAuthError(res);
       if (!res.ok) {
@@ -152,9 +148,8 @@ export default function AdminUsersPage() {
 
   const toggleUserStatusMutation = useMutation({
     mutationFn: async ({ userId, status }: { userId: string; status: StatusT }) => {
-      const res = await fetch(`${API}/users/${userId}/status`, {
+      const res = await apiFetch(`/users/${userId}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', ...(authHeaders || {}) },
         body: JSON.stringify({ status }),
       });
       await handleAuthError(res);
@@ -171,6 +166,29 @@ export default function AdminUsersPage() {
     onError: (e: any) => toast.error(e?.message || 'Failed to update user status'),
   });
 
+  const reviewRegistrationMutation = useMutation({
+    mutationFn: async ({
+      userId,
+      decision,
+    }: {
+      userId: string;
+      decision: 'approve' | 'reject';
+    }) => {
+      const res = await apiFetch(`/admin/users/${userId}/${decision}`, { method: 'PATCH' });
+      await handleAuthError(res);
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(text || `Failed to ${decision} registration`);
+      }
+      return { userId, decision };
+    },
+    onSuccess: ({ decision }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.success(`Registration ${decision === 'approve' ? 'approved' : 'rejected'}.`);
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to review registration'),
+  });
+
   const handleDeleteUser = (userId: string) => {
     if (deleteUserMutation.isPending || toggleUserStatusMutation.isPending) return;
     if (confirm('Are you sure you want to delete this user?')) {
@@ -184,7 +202,11 @@ export default function AdminUsersPage() {
     toggleUserStatusMutation.mutate({ userId, status: next });
   };
 
-  const actionsDisabled = !user?.token || deleteUserMutation.isPending || toggleUserStatusMutation.isPending;
+  const actionsDisabled =
+    !user ||
+    deleteUserMutation.isPending ||
+    toggleUserStatusMutation.isPending ||
+    reviewRegistrationMutation.isPending;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-white to-gray-50">
@@ -199,7 +221,7 @@ export default function AdminUsersPage() {
             </div>
             <Button
               onClick={() => setShowCreateDialog(true)}
-              disabled={!user?.token}
+              disabled={!user}
               className="rounded-xl bg-gradient-to-r from-[#0C1838] to-[#1E3A8A] text-white shadow-lg hover:scale-105 transition-transform flex items-center gap-2"
             >
               <Plus className="w-4 h-4" /> Add User
@@ -337,23 +359,39 @@ export default function AdminUsersPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="rounded-xl shadow-lg border border-gray-100">
-                                <DropdownMenuItem disabled>
-                                  <Edit className="w-4 h-4 mr-2" /> Edit User
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleToggleStatus(u.id, u.status)}
-                                  disabled={actionsDisabled}
-                                >
-                                  {u.status === 'ACTIVE' ? (
-                                    <>
-                                      <UserX className="w-4 h-4 mr-2" /> Suspend User
-                                    </>
-                                  ) : (
-                                    <>
-                                      <UserCheck className="w-4 h-4 mr-2" /> Activate User
-                                    </>
-                                  )}
-                                </DropdownMenuItem>
+                                {u.status === 'PENDING' ? (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() => reviewRegistrationMutation.mutate({ userId: u.id, decision: 'approve' })}
+                                      disabled={actionsDisabled}
+                                    >
+                                      <UserCheck className="w-4 h-4 mr-2" /> Approve registration
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => reviewRegistrationMutation.mutate({ userId: u.id, decision: 'reject' })}
+                                      disabled={actionsDisabled}
+                                      className="text-destructive focus:text-destructive"
+                                    >
+                                      <UserX className="w-4 h-4 mr-2" /> Reject registration
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                                {u.status === 'ACTIVE' || u.status === 'SUSPENDED' ? (
+                                  <DropdownMenuItem
+                                    onClick={() => handleToggleStatus(u.id, u.status)}
+                                    disabled={actionsDisabled}
+                                  >
+                                    {u.status === 'ACTIVE' ? (
+                                      <>
+                                        <UserX className="w-4 h-4 mr-2" /> Suspend User
+                                      </>
+                                    ) : (
+                                      <>
+                                        <UserCheck className="w-4 h-4 mr-2" /> Activate User
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
+                                ) : null}
                                 <DropdownMenuItem
                                   onClick={() => handleDeleteUser(u.id)}
                                   className="text-destructive focus:text-destructive"

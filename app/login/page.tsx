@@ -15,11 +15,15 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Mail, Lock } from "lucide-react";
 import { motion } from "framer-motion";
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
+    ? next
+    : null;
 
   const { user, login, loading: authBootstrapping } = useAuth();
 
@@ -33,8 +37,8 @@ export default function LoginPage() {
     if (authBootstrapping) return;
     if (!user) return;
 
-    if (next && next.startsWith("/")) {
-      router.replace(next);
+    if (safeNext) {
+      router.replace(safeNext);
       return;
     }
     if (user.role === "ADMIN" || user.role === "INSTRUCTOR") {
@@ -42,7 +46,7 @@ export default function LoginPage() {
     } else {
       router.replace("/dashboard");
     }
-  }, [user, authBootstrapping, next, router]);
+  }, [user, authBootstrapping, safeNext, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,8 +59,8 @@ export default function LoginPage() {
       const authed = await login(email, password);
 
       // Prefer ?next=... if provided (and safe)
-      if (next && next.startsWith("/")) {
-        router.replace(next);
+      if (safeNext) {
+        router.replace(safeNext);
         return;
       }
 
@@ -92,13 +96,8 @@ export default function LoginPage() {
       >
         <Card className="rounded-3xl shadow-2xl border-0 backdrop-blur-xl bg-white/70 overflow-hidden">
           <CardHeader className="text-center pb-6 border-b bg-gradient-to-r from-[#0C1838] to-[#1E3A8A] text-white">
-            {/* Logo */}
             <div className="flex justify-center mb-2">
-              <img
-                src="/pacelab.logo.png"
-                alt="PaceLab Logo"
-                className="h-10 md:h-12 object-contain"
-              />
+              <span className="text-2xl font-bold tracking-tight">Gurudev Video Platform</span>
             </div>
 
             <CardDescription className="text-blue-50">
@@ -186,8 +185,10 @@ export default function LoginPage() {
               transition={{ delay: 0.4 }}
               className="mt-8 text-center text-sm text-gray-500"
             >
-              Powered by{" "}
-              <span className="font-semibold text-gray-700">Coxdo Solutions</span>
+              New here?{" "}
+              <Link href="/register" className="font-semibold text-blue-900 hover:underline">
+                Create an account
+              </Link>
             </motion.div>
           </CardContent>
         </Card>

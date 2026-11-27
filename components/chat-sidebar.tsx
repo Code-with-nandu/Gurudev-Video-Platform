@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { X, Send, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { io, Socket } from 'socket.io-client';
+import { apiFetch, getApiBaseUrl } from '@/lib/api-url';
 
 interface Message {
   id: string;
@@ -28,7 +29,7 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({ lessonId, onClose }: ChatSidebarProps) {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -38,24 +39,20 @@ export function ChatSidebar({ lessonId, onClose }: ChatSidebarProps) {
 
   // Fetch initial messages from backend
   useEffect(() => {
-    if (!lessonId || !token) return;
+    if (!lessonId || !user) return;
 
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/lessons/${lessonId}/messages`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
+    apiFetch(`/lessons/${lessonId}/messages`)
       .then(res => res.json())
       .then((data: Message[]) => setMessages(data))
       .catch(console.error);
-  }, [lessonId, token]);
+  }, [lessonId, user]);
 
   // Initialize Socket.IO
   useEffect(() => {
-    if (!lessonId || !user || !token) return;
+    if (!lessonId || !user) return;
 
-    socketRef.current = io(`${process.env.NEXT_PUBLIC_API_URL}`, {
-      auth: { token },
+    socketRef.current = io(getApiBaseUrl(), {
+      withCredentials: true,
       query: { lessonId, userId: user.id },
     });
 
@@ -73,7 +70,7 @@ export function ChatSidebar({ lessonId, onClose }: ChatSidebarProps) {
     return () => {
       socketRef.current?.disconnect();
     };
-  }, [lessonId, user, token]);
+  }, [lessonId, user]);
 
   // Auto-scroll
   useEffect(() => {

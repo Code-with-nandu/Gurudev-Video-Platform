@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import { apiFetch } from './api-url';
 
 export interface YouTubeVideo {
   id: string;
@@ -13,8 +13,8 @@ export interface YouTubeVideo {
 
 export class YouTubeService {
   /** ✅ Safe fetch to your API */
-  private static async fetchJson(url: string, options?: RequestInit) {
-    const res = await fetch(url, options);
+  private static async fetchJson(path: string, options?: RequestInit) {
+    const res = await apiFetch(path, options);
     if (!res.ok) {
       const errText = await res.text();
       throw new Error(`API Error: ${res.status} ${res.statusText} - ${errText}`);
@@ -24,7 +24,7 @@ export class YouTubeService {
 
   /** ✅ Get details (via your Nest proxy) */
   static async getVideoDetails(videoId: string): Promise<YouTubeVideo> {
-    const data = await this.fetchJson(`${API_BASE}/youtube/videos?ids=${encodeURIComponent(videoId)}`);
+    const data = await this.fetchJson(`/youtube/videos?ids=${encodeURIComponent(videoId)}`);
     if (!Array.isArray(data) || !data.length) throw new Error('Video not found');
     const v = data[0];
 
@@ -43,7 +43,7 @@ export class YouTubeService {
   /** ✅ Search (via your Nest proxy) */
   static async searchVideos(query: string, maxResults = 10): Promise<YouTubeVideo[]> {
     const data = await this.fetchJson(
-      `${API_BASE}/youtube/search?q=${encodeURIComponent(query)}&maxResults=${maxResults}`
+      `/youtube/search?q=${encodeURIComponent(query)}&maxResults=${maxResults}`
     );
 
     // Server-side search returns ISO8601 duration only if you re-fetch details.
@@ -68,7 +68,7 @@ export class YouTubeService {
     privacyStatus: string | undefined;
     failureReason: string | null | undefined;
   }> {
-    return this.fetchJson(`${API_BASE}/youtube/videos/${encodeURIComponent(videoId)}/status`);
+    return this.fetchJson(`/youtube/videos/${encodeURIComponent(videoId)}/status`);
   }
 
   /** ✅ Extract ID */

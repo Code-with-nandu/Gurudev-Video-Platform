@@ -1,32 +1,53 @@
-import { Body, Controller, Get, Post, Request, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Request,
+  Response,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response as ExpressResponse } from 'express';
 import { AuthService } from './auth.service';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import {
+  ACCESS_COOKIE_NAME,
+  getAccessCookieOptions,
+} from './auth-config';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // Login with local strategy (email/password)
-  @UseGuards(LocalAuthGuard)
-  @Post('login')
-  async login(@Request() req: any) {
-    // req.user is attached by LocalStrategy.validate()
-    return this.authService.login(req.user);
+  @Post('register')
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
   }
 
-  // Who am I (needs Bearer token)
+  @UseGuards(LocalAuthGuard)
+  @Post('login')
+  login(
+    @Request() req: { user: Parameters<AuthService['login']>[0] },
+    @Response({ passthrough: true }) res: ExpressResponse,
+    @Body() _dto: LoginDto,
+  ) {
+    const { access_token, user } = this.authService.login(req.user);
+    res.cookie(ACCESS_COOKIE_NAME, access_token, getAccessCookieOptions());
+    return { user };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  async me(@Request() req: any) {
-    // if you want more fields, load from DB here by req.user.id
+  me(@Request() req: { user: Parameters<AuthService['login']>[0] }) {
     return req.user;
   }
 
-  // Stateless logout (client deletes token). If you use cookies, clear here.
   @Post('logout')
-  async logout() {
+  logout(@Response({ passthrough: true }) res: ExpressResponse) {
+    res.clearCookie(ACCESS_COOKIE_NAME, getAccessCookieOptions());
     return { ok: true };
   }
 }
